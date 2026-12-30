@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini Code</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <b>Mini Code</b>
+  <button id="new">+ Fail</button>
+  <button id="open">Buka</button>
+  <button id="download">Muat turun</button>
+  <button id="run">▶ Jalankan</button>
+  <input type="file" id="picker" hidden multiple>
+</header>
+<nav id="files"></nav>
+<section id="editor">Memuatkan editor…</section>
+<iframe id="preview" sandbox="allow-scripts" title="Pratonton" hidden></iframe>
+<footer id="screen">
+  <div id="output"></div>
+  <form id="form" autocomplete="off"><label for="input">$</label><input id="input" spellcheck="false" autocapitalize="off"></form>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
