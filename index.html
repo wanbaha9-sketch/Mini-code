@@ -27,9 +27,15 @@
     /* Editor & Terminal */
     .main-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
     textarea { flex: 1; background: #141722; color: #f8fafc; border: none; padding: 12px; font-family: monospace; font-size: 14px; resize: none; outline: none; line-height: 1.5; }
-    .terminal { height: 35%; background: #0f111a; border-top: 1px solid #2d3348; padding: 10px; font-family: monospace; font-size: 12px; overflow-y: auto; white-space: pre-wrap; color: #cbd5e1; }
-    .prompt { color: #22c55e; }
+    
+    .terminal-box { height: 35%; background: #0f111a; border-top: 1px solid #2d3348; display: flex; flex-direction: column; }
+    .terminal-output { flex: 1; padding: 10px 10px 4px 10px; font-family: monospace; font-size: 12px; overflow-y: auto; white-space: pre-wrap; color: #cbd5e1; }
+    .terminal-input-line { display: flex; align-items: center; padding: 6px 10px; background: #0a0c12; border-top: 1px solid #1e2230; }
+    .prompt { color: #22c55e; font-family: monospace; font-size: 13px; margin-right: 6px; font-weight: bold; }
+    .terminal-input { flex: 1; background: transparent; border: none; color: #f8fafc; font-family: monospace; font-size: 13px; outline: none; }
+    
     .err { color: #f87171; }
+    .ok { color: #4ade80; }
     iframe { display: none; width: 100%; height: 100%; background: white; border: none; }
   </style>
 </head>
@@ -50,29 +56,37 @@
     <div class="main-area">
       <textarea id="editor" spellcheck="false" placeholder="Tulis kod anda di sini..."></textarea>
       <iframe id="pratontonHtml"></iframe>
-      <div class="terminal" id="terminal">Taip kod & tekan ▶ Jalankan.<br><span class="prompt">$</span></div>
+      <div class="terminal-box">
+        <div class="terminal-output" id="terminal">Taip kod & tekan ▶ Jalankan. (Taip 'clear' di bawah untuk padam terminal)</div>
+        <div class="terminal-input-line">
+          <span class="prompt">$</span>
+          <input type="text" id="inputTerminal" class="terminal-input" placeholder="Taip arahan atau input C++ di sini..." autocomplete="off">
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- Enjin C++ Offline (Pautan Penuh) -->
+  <!-- Enjin C++ Offline -->
   <script id="enjin-cpp"></script>
   <script>
-    // Memuatkan skrip secara dinamik supaya pautan tidak terpotong
     const skripCpp = document.getElementById('enjin-cpp');
-    skripCpp.src = "https://jsdelivr.net" + "npm/JSCPP@2.0.9/dist/JSCPP.es5.min.js";
+    skripCpp.src = "https://" + "cdn.jsdelivr.net/" + "npm/JSCPP@2.0.9/dist/JSCPP.es5.min.js";
+    skripCpp.onload = () => cetakTerminal('Sistem: Enjin C++ sedia digunakan.', 'ok');
+    skripCpp.onerror = () => cetakTerminal('Ralat: Gagal muat turun enjin C++. Sila semak internet anda.', 'err');
   </script>
 
   <script>
-    // Simpanan fail dalam memori telefon (Offline)
     let failData = JSON.parse(localStorage.getItem('miniCodeFail')) || {
       'index.html': '<h1>Hello Dunia!</h1>\n<p>Ini app peribadi saya.</p>',
       'main.js': 'console.log("Hello dari JavaScript!");',
       'main.cpp': '#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "Berjaya jalankan C++!";\n    return 0;\n}'
     };
     let failAktif = Object.keys(failData)[0];
+    let bufferInputCpp = "";
 
     const editor = document.getElementById('editor');
     const terminal = document.getElementById('terminal');
+    const inputTerminal = document.getElementById('inputTerminal');
     const pratonton = document.getElementById('pratontonHtml');
 
     function simpanStoran() {
@@ -81,6 +95,27 @@
     }
 
     editor.addEventListener('input', simpanStoran);
+
+    // Kawalan menaip pada baris $ terminal
+    inputTerminal.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        const teks = inputTerminal.value.trim();
+        inputTerminal.value = '';
+        if (!teks) return;
+
+        cetakTerminal('$ ' + teks);
+
+        if (teks.toLowerCase() === 'clear') {
+          terminal.innerHTML = '';
+        } else if (teks.toLowerCase() === 'run') {
+          jalankanKod();
+        } else {
+          // Simpan teks sebagai input (cin) untuk kod C++ seterusnya
+          bufferInputCpp += teks + "\n";
+          cetakTerminal('(Input disimpan untuk C++: "' + teks + '". Tekan ▶ Jalankan)');
+        }
+      }
+    });
 
     function paparSenaraiFail() {
       const bekas = document.getElementById('senaraiFail');
@@ -151,9 +186,9 @@
       a.click();
     }
 
-    function cetakTerminal(teks, ralat = false) {
+    function cetakTerminal(teks, kelas = '') {
       const baris = document.createElement('div');
-      if (ralat) baris.className = 'err';
+      if (kelas) baris.className = kelas;
       baris.innerText = teks;
       terminal.appendChild(baris);
       terminal.scrollTop = terminal.scrollHeight;
@@ -166,17 +201,18 @@
 
       if (failAktif.endsWith('.cpp')) {
         if (typeof JSCPP === 'undefined') {
-          cetakTerminal('Ralat: Enjin C++ sedang dimuatkan atau tiada internet. Sila tunggu 3 saat dan tekan Jalankan semula.', true);
+          cetakTerminal('Ralat: Enjin C++ belum siap. Sila muat semula halaman (refresh) dengan internet.', 'err');
           return;
         }
         try {
           let output = '';
-          JSCPP.run(kod, '', {
+          JSCPP.run(kod, bufferInputCpp, {
             stdio: { write: s => { output += s; } }
           });
-          cetakTerminal(output || '(Selesai tanpa output)');
+          bufferInputCpp = ""; // Kosongkan buffer selepas guna
+          cetakTerminal(output || '(Selesai tanpa output)', 'ok');
         } catch (e) {
-          cetakTerminal('Ralat C++: ' + e.message, true);
+          cetakTerminal('Ralat C++: ' + e.message, 'err');
         }
       } else if (failAktif.endsWith('.js')) {
         try {
@@ -185,7 +221,7 @@
           eval(kod);
           console.log = logAsal;
         } catch (e) {
-          cetakTerminal('Ralat JS: ' + e.message, true);
+          cetakTerminal('Ralat JS: ' + e.message, 'err');
         }
       } else if (failAktif.endsWith('.html')) {
         editor.style.display = 'none';
@@ -193,7 +229,7 @@
         pratonton.srcdoc = kod;
         cetakTerminal('Memaparkan pratonton HTML (Klik nama fail di kiri untuk kembali mengedit).');
       } else {
-        cetakTerminal('Format fail tidak disokong untuk dijalankan.', true);
+        cetakTerminal('Format fail tidak disokong untuk dijalankan.', 'err');
       }
     }
 
