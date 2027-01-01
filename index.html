@@ -20,8 +20,9 @@
     /* Susun Atur Utama */
     .workspace { display: flex; flex: 1; overflow: hidden; }
     .sidebar { width: 115px; background: #181c28; border-right: 1px solid #2d3348; padding: 8px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
-    .file-item { padding: 8px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; color: #94a3b8; word-break: break-all; }
+    .file-item { padding: 8px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; color: #94a3b8; word-break: break-all; display: flex; justify-content: space-between; align-items: center; }
     .file-item.active { background: #262b3d; color: #fff; border-left: 3px solid #60a5fa; }
+    .del-file { color: #f87171; font-weight: bold; padding: 0 4px; font-size: 14px; }
 
     /* Editor & Terminal */
     .main-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
@@ -39,7 +40,7 @@
     <div class="toolbar">
       <button onclick="tambahFail()">+ Fail</button>
       <button onclick="muatTurun()">Muat turun</button>
-      <button class="btn-del" onclick="padamKod()">Padam</button>
+      <button class="btn-del" onclick="padamKod()">Padam Kod</button>
       <button class="btn-run" onclick="jalankanKod()">▶ Jalankan</button>
     </div>
   </header>
@@ -53,8 +54,13 @@
     </div>
   </div>
 
-  <!-- Enjin C++ Offline -->
-  <script src="https://unpkg.com"></script>
+  <!-- Enjin C++ Offline (Pautan Penuh) -->
+  <script id="enjin-cpp"></script>
+  <script>
+    // Memuatkan skrip secara dinamik supaya pautan tidak terpotong
+    const skripCpp = document.getElementById('enjin-cpp');
+    skripCpp.src = "https://jsdelivr.net" + "npm/JSCPP@2.0.9/dist/JSCPP.es5.min.js";
+  </script>
 
   <script>
     // Simpanan fail dalam memori telefon (Offline)
@@ -82,8 +88,20 @@
       Object.keys(failData).forEach(nama => {
         const div = document.createElement('div');
         div.className = 'file-item' + (nama === failAktif ? ' active' : '');
-        div.innerText = nama;
-        div.onclick = () => tukarFail(nama);
+        
+        const spanNama = document.createElement('span');
+        spanNama.innerText = nama;
+        spanNama.onclick = () => tukarFail(nama);
+        div.appendChild(spanNama);
+
+        if (Object.keys(failData).length > 1) {
+          const btnX = document.createElement('span');
+          btnX.className = 'del-file';
+          btnX.innerText = '×';
+          btnX.onclick = (e) => { e.stopPropagation(); buangFail(nama); };
+          div.appendChild(btnX);
+        }
+
         bekas.appendChild(div);
       });
       editor.value = failData[failAktif] || '';
@@ -102,6 +120,17 @@
       if (nama && nama.trim() !== '') {
         failData[nama.trim()] = '';
         failAktif = nama.trim();
+        simpanStoran();
+        paparSenaraiFail();
+      }
+    }
+
+    function buangFail(nama) {
+      if (confirm('Buang fail ' + nama + '?')) {
+        delete failData[nama];
+        if (failAktif === nama) {
+          failAktif = Object.keys(failData)[0];
+        }
         simpanStoran();
         paparSenaraiFail();
       }
@@ -137,7 +166,7 @@
 
       if (failAktif.endsWith('.cpp')) {
         if (typeof JSCPP === 'undefined') {
-          cetakTerminal('Ralat: Enjin C++ belum dimuatkan. Sila sambung internet sekali untuk muat turun.', true);
+          cetakTerminal('Ralat: Enjin C++ sedang dimuatkan atau tiada internet. Sila tunggu 3 saat dan tekan Jalankan semula.', true);
           return;
         }
         try {
