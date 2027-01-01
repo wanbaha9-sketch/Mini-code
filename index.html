@@ -1,28 +1,174 @@
 <!DOCTYPE html>
 <html lang="ms">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mini Code</title>
-<link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Mini Code</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #141722; color: #e2e8f0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    
+    /* Bar Atas */
+    header { background: #1a1e2e; padding: 10px; border-bottom: 1px solid #2d3348; display: flex; flex-direction: column; gap: 8px; }
+    .title { color: #60a5fa; font-weight: bold; font-size: 16px; }
+    .toolbar { display: flex; gap: 6px; overflow-x: auto; }
+    button { background: #262b3d; color: #e2e8f0; border: 1px solid #3b425c; padding: 7px 11px; border-radius: 6px; font-size: 12px; white-space: nowrap; cursor: pointer; }
+    button:active { opacity: 0.8; }
+    .btn-run { background: #22c55e; color: #052e16; border: none; font-weight: bold; }
+    .btn-del { background: #ef4444; color: white; border: none; }
+
+    /* Susun Atur Utama */
+    .workspace { display: flex; flex: 1; overflow: hidden; }
+    .sidebar { width: 115px; background: #181c28; border-right: 1px solid #2d3348; padding: 8px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto; }
+    .file-item { padding: 8px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; color: #94a3b8; word-break: break-all; }
+    .file-item.active { background: #262b3d; color: #fff; border-left: 3px solid #60a5fa; }
+
+    /* Editor & Terminal */
+    .main-area { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    textarea { flex: 1; background: #141722; color: #f8fafc; border: none; padding: 12px; font-family: monospace; font-size: 14px; resize: none; outline: none; line-height: 1.5; }
+    .terminal { height: 35%; background: #0f111a; border-top: 1px solid #2d3348; padding: 10px; font-family: monospace; font-size: 12px; overflow-y: auto; white-space: pre-wrap; color: #cbd5e1; }
+    .prompt { color: #22c55e; }
+    .err { color: #f87171; }
+    iframe { display: none; width: 100%; height: 100%; background: white; border: none; }
+  </style>
 </head>
 <body>
-<header>
-  <b>Mini Code</b>
-  <button id="new">+ Fail</button>
-  <button id="open">Buka</button>
-  <button id="download">Muat turun</button>
-  <button id="run">▶ Jalankan</button>
-  <input type="file" id="picker" hidden multiple>
-</header>
-<nav id="files"></nav>
-<section id="editor">Memuatkan editor…</section>
-<iframe id="preview" sandbox="allow-scripts" title="Pratonton" hidden></iframe>
-<footer id="screen">
-  <div id="output"></div>
-  <form id="form" autocomplete="off"><label for="input">$</label><input id="input" spellcheck="false" autocapitalize="off"></form>
-</footer>
-<script src="https://jsdelivr.net"></script>/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
-<script src="script.js"></script>
+
+  <header>
+    <div class="title">Mini Code</div>
+    <div class="toolbar">
+      <button onclick="tambahFail()">+ Fail</button>
+      <button onclick="muatTurun()">Muat turun</button>
+      <button class="btn-del" onclick="padamKod()">Padam</button>
+      <button class="btn-run" onclick="jalankanKod()">▶ Jalankan</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <div class="sidebar" id="senaraiFail"></div>
+    <div class="main-area">
+      <textarea id="editor" spellcheck="false" placeholder="Tulis kod anda di sini..."></textarea>
+      <iframe id="pratontonHtml"></iframe>
+      <div class="terminal" id="terminal">Taip kod & tekan ▶ Jalankan.<br><span class="prompt">$</span></div>
+    </div>
+  </div>
+
+  <!-- Enjin C++ Offline -->
+  <script src="https://unpkg.com"></script>
+
+  <script>
+    // Simpanan fail dalam memori telefon (Offline)
+    let failData = JSON.parse(localStorage.getItem('miniCodeFail')) || {
+      'index.html': '<h1>Hello Dunia!</h1>\n<p>Ini app peribadi saya.</p>',
+      'main.js': 'console.log("Hello dari JavaScript!");',
+      'main.cpp': '#include <iostream>\nusing namespace std;\n\nint main() {\n    cout << "Berjaya jalankan C++!";\n    return 0;\n}'
+    };
+    let failAktif = Object.keys(failData)[0];
+
+    const editor = document.getElementById('editor');
+    const terminal = document.getElementById('terminal');
+    const pratonton = document.getElementById('pratontonHtml');
+
+    function simpanStoran() {
+      failData[failAktif] = editor.value;
+      localStorage.setItem('miniCodeFail', JSON.stringify(failData));
+    }
+
+    editor.addEventListener('input', simpanStoran);
+
+    function paparSenaraiFail() {
+      const bekas = document.getElementById('senaraiFail');
+      bekas.innerHTML = '';
+      Object.keys(failData).forEach(nama => {
+        const div = document.createElement('div');
+        div.className = 'file-item' + (nama === failAktif ? ' active' : '');
+        div.innerText = nama;
+        div.onclick = () => tukarFail(nama);
+        bekas.appendChild(div);
+      });
+      editor.value = failData[failAktif] || '';
+      pratonton.style.display = 'none';
+      editor.style.display = 'block';
+    }
+
+    function tukarFail(nama) {
+      simpanStoran();
+      failAktif = nama;
+      paparSenaraiFail();
+    }
+
+    function tambahFail() {
+      const nama = prompt('Masukkan nama fail (contoh: test.cpp, app.js, page.html):');
+      if (nama && nama.trim() !== '') {
+        failData[nama.trim()] = '';
+        failAktif = nama.trim();
+        simpanStoran();
+        paparSenaraiFail();
+      }
+    }
+
+    function padamKod() {
+      if (confirm('Padam semua kod dalam ' + failAktif + '?')) {
+        editor.value = '';
+        simpanStoran();
+      }
+    }
+
+    function muatTurun() {
+      const blob = new Blob([editor.value], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = failAktif;
+      a.click();
+    }
+
+    function cetakTerminal(teks, ralat = false) {
+      const baris = document.createElement('div');
+      if (ralat) baris.className = 'err';
+      baris.innerText = teks;
+      terminal.appendChild(baris);
+      terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    function jalankanKod() {
+      simpanStoran();
+      const kod = editor.value;
+      cetakTerminal('\n$ Menjalankan ' + failAktif + '...');
+
+      if (failAktif.endsWith('.cpp')) {
+        if (typeof JSCPP === 'undefined') {
+          cetakTerminal('Ralat: Enjin C++ belum dimuatkan. Sila sambung internet sekali untuk muat turun.', true);
+          return;
+        }
+        try {
+          let output = '';
+          JSCPP.run(kod, '', {
+            stdio: { write: s => { output += s; } }
+          });
+          cetakTerminal(output || '(Selesai tanpa output)');
+        } catch (e) {
+          cetakTerminal('Ralat C++: ' + e.message, true);
+        }
+      } else if (failAktif.endsWith('.js')) {
+        try {
+          const logAsal = console.log;
+          console.log = (...args) => cetakTerminal(args.join(' '));
+          eval(kod);
+          console.log = logAsal;
+        } catch (e) {
+          cetakTerminal('Ralat JS: ' + e.message, true);
+        }
+      } else if (failAktif.endsWith('.html')) {
+        editor.style.display = 'none';
+        pratonton.style.display = 'block';
+        pratonton.srcdoc = kod;
+        cetakTerminal('Memaparkan pratonton HTML (Klik nama fail di kiri untuk kembali mengedit).');
+      } else {
+        cetakTerminal('Format fail tidak disokong untuk dijalankan.', true);
+      }
+    }
+
+    paparSenaraiFail();
+  </script>
 </body>
 </html>
